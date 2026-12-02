@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Logo } from "./logo";
-import { REPO, VERSION } from "@/lib/site";
+import { REPO, VERSION, RELEASE_URL } from "@/lib/site";
 import { Studio } from "./studio";
 
 export function Footer() {
@@ -52,7 +52,7 @@ export function Footer() {
       <div className="container footer-bottom">
         <span>© {new Date().getUTCFullYear()} CobaltDB contributors.</span>
         <span>MIT · Made to be yours.</span>
-        <a href={`${REPO}/releases`}>
+        <a href={RELEASE_URL}>
           v{VERSION}
           <ArrowUpRight size={12} />
         </a>

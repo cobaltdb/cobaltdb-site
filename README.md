@@ -30,6 +30,13 @@ The build includes a small Windows export normalization for [Next.js #85374](htt
 
 ## Content and brand
 
+Site content targets [CobaltDB v0.7.0](https://github.com/cobaltdb/cobaltdb/releases/tag/v0.7.0).
+The release badge, footer, Go install command and server checkout share the version
+in `src/lib/site.ts`. Developer reference links point to that release tag.
+The guides cover MySQL 8.4 compatibility and its known differences, disk-paged
+storage, row locking, bounded statement memory, and the one-way conversion of
+older database files. Custom Go options start from `engine.DefaultOptions()`.
+
 The header's appearance control shows the current preference and opens **Light**, **Dark**, and **System** preview cards. Native radio controls support arrow keys and instant preview; Escape restores focus, and clicking or tabbing outside dismisses the panel. The control uses an icon on smaller screens and keeps a consistent reading scale on larger displays. A saved preference is applied before hydration, synchronizes across tabs, and survives navigation/reloads. With no preference (or no JavaScript), CSS follows the operating system. Storage failures do not prevent switching themes for the current page. Theme colors and SVG illustration tokens live in `src/app/themes.css`; the footer's OXOGNET studio card lives in `src/components/studio.tsx`.
 
 All pages share a fluid `.container` / `.header-inner` shell, capped at **1728px**. There is no viewport-driven root font scaling. Header, main sections, documentation, brand assets and footer use the same horizontal edges. Shared variables in `src/app/globals.css` control the maximum width, fluid side gutters, grid gaps, section spacing, panel padding and a 64ch prose measure.
@@ -62,7 +69,7 @@ Client navigation retains both planes and refreshes reading regions. One RAF clo
 - `public/logo-mark.svg`: editable database/gear vector mark.
 - `scripts/brand.mjs`: regenerates the signature, Open Graph image and Apple icon.
 
-Run `npm run brand` after changing the brand source. Website examples and guides are editorial summaries of the upstream database repository, not an independent certification of database behavior. Benchmarks are explicitly attributed to upstream, with hardware and in-memory methodology. Illustrative sample data is labeled.
+Run `npm run brand` after changing the brand source. Website examples and guides are editorial summaries of the upstream database repository, not an independent certification of database behavior. The storage panel attributes its 1M-row streaming SELECT memory measurement to the v0.7.0 README and distinguishes measured RSS from page-cache and page-size defaults. Illustrative sample data is labeled.
 
 ## GitHub Pages
 

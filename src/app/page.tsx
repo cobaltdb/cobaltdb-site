@@ -23,7 +23,7 @@ import {
   StorageDiagram,
 } from "@/components/home-interactions";
 import { Reveal } from "@/components/motion";
-import { REPO, VERSION } from "@/lib/site";
+import { REPO, VERSION, RELEASE_URL, SOURCE } from "@/lib/site";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -37,7 +37,7 @@ const features = [
   {
     icon: ShieldCheck,
     title: "Keep the promises.",
-    text: "ACID transactions and write-ahead logging give your application a foundation for consistent, durable data.",
+    text: "Row locks, deadlock detection and write-ahead logging keep concurrent writes consistent and durable.",
     tag: "ACID + WAL",
   },
   {
@@ -58,7 +58,7 @@ const faqs = [
   ],
   [
     "Is it a drop-in replacement for MySQL?",
-    "CobaltDB implements a tested subset of the MySQL wire protocol. Handshakes, queries and parameterized prepared statements are covered. Validate your specific driver and ORM against the compatibility matrix before deployment.",
+    "CobaltDB v0.7.0 targets MySQL 8.4 SQL and wire compatibility, tested with clients, ORMs, mysqldump and real application installs. Known differences remain: read-committed isolation, 64-bit INTEGER and FULLTEXT scans, among others. Review the compatibility matrix and validate your workload.",
   ],
   [
     "Is CobaltDB ready for my production workload?",
@@ -76,13 +76,10 @@ export default function Home() {
       <section className="hero-stage" aria-label="Introducing CobaltDB">
         <div className="hero container">
           <div className="hero-copy">
-            <a
-              className="release-badge"
-              href={`${REPO}/blob/main/CHANGELOG.md`}
-            >
+            <a className="release-badge" href={RELEASE_URL}>
               <span className="badge-dot" />
               <strong>v{VERSION}</strong>
-              <span>Small engine. New possibilities.</span>
+              <span>MySQL 8.4. Built for disk.</span>
               <ArrowRight size={13} />
             </a>
             <h1>
@@ -97,7 +94,7 @@ export default function Home() {
             </p>
             <p className="hero-detail">
               A modern SQL database written in Go. Embed it in your app or run
-              it as a server. Your data, your architecture.
+              it as a MySQL 8.4-compatible server. Disk-paged storage, pure Go.
             </p>
             <div className="hero-buttons">
               <Link className="button primary" href="/docs/getting-started/">
@@ -146,7 +143,7 @@ export default function Home() {
             { icon: ShieldCheck, title: "ACID transactions" },
             { icon: Code2, title: "Pure Go" },
             { icon: LockKeyhole, title: "Built-in encryption" },
-            { icon: Network, title: "MySQL protocol" },
+            { icon: Network, title: "MySQL 8.4" },
           ].map((item) => (
             <span className="strip-item" key={item.title}>
               <item.icon size={18} />
@@ -183,7 +180,7 @@ export default function Home() {
                 Simple at the edges.
               </h3>
               <p>
-                SQL parsing, indexed storage and durable writes.
+                4 KiB disk pages, checksums and a bounded page cache.
                 <br />
                 One cohesive engine you can run your way.
               </p>
@@ -230,28 +227,31 @@ export default function Home() {
           <Reveal>
             <div className="section-heading">
               <div>
-                <span className="eyebrow">SMALL DOESN’T MEAN SLOW</span>
+                <span className="eyebrow">
+                  DESIGNED TO KEEP MEMORY IN CHECK
+                </span>
                 <h2>
-                  Built close to the metal.
+                  More data on disk.
                   <br />
-                  And closer to your app.
+                  Less pressure on memory.
                 </h2>
               </div>
               <p>
-                No network hop in embedded mode.
-                <br />A purpose-built storage engine underneath.
+                Tables live on disk, not in the Go heap.
+                <br />
+                Cache pages. Stream results. Spill large working sets.
               </p>
             </div>
             <div className="benchmark-grid">
               <div className="benchmark-card">
                 <span className="benchmark-label">
                   <Zap size={17} />
-                  B+ TREE · POINT LOOKUP
+                  1M ROWS · STREAMED SELECT
                 </span>
                 <div className="benchmark-number">
-                  64<span>ns</span>
+                  83<span>MB</span>
                 </div>
-                <p>Core storage GET latency</p>
+                <p>Peak RSS · streamed SELECT</p>
                 <div className="benchmark-bars">
                   <span />
                   <span />
@@ -270,12 +270,12 @@ export default function Home() {
               <div className="benchmark-card">
                 <span className="benchmark-label">
                   <Braces size={17} />
-                  SQL ENGINE · INSERT
+                  DEFAULT · BUFFER POOL
                 </span>
                 <div className="benchmark-number">
-                  2.0<span>µs</span>
+                  128<span>MiB</span>
                 </div>
-                <p>Single row, including SQL parsing</p>
+                <p>32,768 cached pages by default</p>
                 <div className="benchmark-spark">
                   <svg viewBox="0 0 300 36" fill="none" aria-hidden="true">
                     <path
@@ -294,15 +294,15 @@ export default function Home() {
               <div className="benchmark-card">
                 <span className="benchmark-label">
                   <Blocks size={17} />
-                  INDEXED SQL · LOOKUP
+                  STORAGE · PAGE SIZE
                 </span>
                 <div className="benchmark-number">
-                  2.1<span>µs</span>
+                  4<span>KiB</span>
                 </div>
-                <p>Point lookup over a 10K-row dataset</p>
+                <p>Checksummed storage pages</p>
                 <div className="benchmark-foot">
                   <span className="status-dot" />
-                  Made for the hot path.
+                  Disk-paged by design.
                 </div>
               </div>
             </div>
@@ -310,13 +310,17 @@ export default function Home() {
               <div>
                 <strong>Context matters. Here’s ours.</strong>
                 <p>
-                  Repository-reported in-memory benchmarks · AMD Ryzen 9 9950X3D
-                  · Go 1.26 · Windows 11. Storage-level and SQL-level results
-                  measure different operations. Results vary by workload and
-                  hardware; disk persistence adds overhead.
+                  The v0.7.0 repository reports 83 MB peak server RSS while
+                  streaming a SELECT over 1M rows, compared with 881 MB before
+                  paged storage. Cache and page sizes are configuration
+                  defaults, not speed measurements. RSS varies with workload,
+                  configuration and environment.
                 </p>
               </div>
-              <a className="text-link" href={`${REPO}#-performance-benchmarks`}>
+              <a
+                className="text-link"
+                href={`${SOURCE}/README.md#storage-and-memory`}
+              >
                 Read the methodology
                 <ArrowUpRight size={15} />
               </a>
@@ -380,9 +384,9 @@ export default function Home() {
                 <br />A fresh foundation.
               </h3>
               <p>
-                Run CobaltDB as a service and connect over its MySQL protocol.
-                Start with the tested Go driver, then validate the clients your
-                application needs.
+                Use MySQL 8.4 clients and familiar ORMs. The upstream release
+                compares drivers, mysqldump and application workloads against
+                MySQL 8.4; check the documented differences for your deployment.
               </p>
               <div className="deployment-visual server-visual">
                 <div className="client-tags">
@@ -407,8 +411,8 @@ export default function Home() {
           <div className="compatibility-note">
             <ShieldCheck size={17} />
             <span>
-              MySQL protocol compatibility is explicit. Check the{" "}
-              <a href={`${REPO}/blob/main/docs/MYSQL_COMPATIBILITY.md`}>
+              MySQL 8.4 compatibility, with documented differences. Check the{" "}
+              <a href={`${SOURCE}/docs/MYSQL_COMPATIBILITY.md`}>
                 tested client matrix
                 <ArrowUpRight size={12} />
               </a>{" "}

@@ -99,7 +99,7 @@ test("install command copies to the real browser clipboard", async ({
     page.getByRole("button", { name: "Copied", exact: true }),
   ).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "go get github.com/cobaltdb/cobaltdb",
+    "go get github.com/cobaltdb/cobaltdb@v0.7.0",
   );
 });
 
@@ -126,7 +126,9 @@ test("FAQ disclosures expand and collapse", async ({ page }) => {
     .locator("summary")
     .filter({ hasText: "Is it a drop-in replacement" });
   await question.click();
-  await expect(page.locator("details[open]")).toContainText("tested subset");
+  await expect(page.locator("details[open]")).toContainText(
+    "Known differences",
+  );
   await question.click();
   await expect(page.locator("details[open]")).toHaveCount(0);
 });

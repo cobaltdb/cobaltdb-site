@@ -1,6 +1,8 @@
 export const REPO = "https://github.com/cobaltdb/cobaltdb";
-export const VERSION = "0.6.1";
-export const INSTALL = "go get github.com/cobaltdb/cobaltdb";
+export const VERSION = "0.7.0";
+export const RELEASE_URL = `${REPO}/releases/tag/v${VERSION}`;
+export const SOURCE = `${REPO}/blob/v${VERSION}`;
+export const INSTALL = `go get github.com/cobaltdb/cobaltdb@v${VERSION}`;
 export const embeddedCode = `package main
 
 import (
@@ -12,7 +14,7 @@ import (
 )
 
 func main() {
-    db, err := engine.Open(":memory:", &engine.Options{InMemory: true})
+    db, err := engine.Open(":memory:", nil)
     if err != nil { log.Fatal(err) }
     defer db.Close()
 
@@ -44,13 +46,13 @@ rows, err := db.Query(ctx,
 if err != nil { log.Fatal(err) }
 defer rows.Close()`;
 export const serverCode = `# Build the server from source
-git clone https://github.com/cobaltdb/cobaltdb.git
+git clone --branch v${VERSION} --depth 1 https://github.com/cobaltdb/cobaltdb.git
 cd cobaltdb
 go build -o cobaltdb-server ./cmd/cobaltdb-server
 
 # Local development: choose a strong admin password
-export COBALTDB_ADMIN_PASSWORD='your-strong-password'
-./cobaltdb-server -mysql-addr 127.0.0.1:3307 -data ./data
+export COBALTDB_ADMIN_PASSWORD='Choose-A-Strong-Password-1!'
+./cobaltdb-server -mysql-addr 127.0.0.1:3307 -data ./data -multi-database
 
 # Connect in another terminal
 mysql -h 127.0.0.1 -P 3307 -u admin -p`;
@@ -74,14 +76,13 @@ export const docPages = [
     title: "Architecture",
     group: "Build",
     description:
-      "Understand the query engine, B+ tree storage and write-ahead log.",
+      "Explore disk-paged B+trees, bounded memory and crash recovery.",
   },
   {
     slug: "server",
     title: "Server & clients",
     group: "Deploy",
-    description:
-      "Run the standalone server and connect over the MySQL wire protocol.",
+    description: "Connect MySQL 8.4 clients and ORMs to the standalone server.",
   },
   {
     slug: "production",
@@ -100,7 +101,8 @@ export const searchItems = [
   })),
   {
     title: "Performance benchmarks",
-    description: "B+ tree and SQL benchmark results, methodology and hardware.",
+    description:
+      "Paged storage, memory measurements and benchmark methodology.",
     href: "/#benchmarks",
   },
   {

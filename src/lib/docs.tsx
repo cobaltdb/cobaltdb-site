@@ -2,7 +2,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CodeBlock } from "@/components/code";
 import { StorageDiagram } from "@/components/home-interactions";
-import { embeddedCode, INSTALL, REPO, serverCode } from "./site";
+import {
+  embeddedCode,
+  INSTALL,
+  REPO,
+  SOURCE,
+  VERSION,
+  serverCode,
+} from "./site";
 
 export type DocSection = { id: string; title: string; content: ReactNode };
 export const docContent: Record<string, DocSection[]> = {
@@ -14,9 +21,8 @@ export const docContent: Record<string, DocSection[]> = {
         <>
           <p>
             CobaltDB’s embedded engine runs in your Go process. Use the current
-            Go toolchain; the repository currently declares Go 1.26.0 and
-            toolchain go1.26.6. No C compiler is required for the database
-            runtime.
+            Go toolchain; v0.7.0 declares Go 1.26.0 and toolchain go1.26.10. No
+            C compiler is required for the database runtime.
           </p>
           <CodeBlock
             code={`mkdir hello-cobalt\ncd hello-cobalt\ngo mod init example.com/hello-cobalt\n${INSTALL}`}
@@ -68,6 +74,25 @@ export const docContent: Record<string, DocSection[]> = {
             title="Persistent mode"
             language="Go"
           />
+          <p>
+            Tables and indexes live in checksummed 4 KiB disk pages. The default
+            buffer pool caches 32,768 pages (128 MiB); opening a database reads
+            its catalog rather than loading all table data.
+          </p>
+          <CodeBlock
+            title="Customize the page cache"
+            language="Go"
+            code={`opts := engine.DefaultOptions()
+opts.CoreStorage.CacheSize = 65536 // 256 MiB in 4 KiB pages
+db, err := engine.Open("app.db", opts)
+if err != nil { log.Fatal(err) }
+defer db.Close()`}
+          />
+          <div className="docs-callout">
+            Start custom options from <code>engine.DefaultOptions()</code>. A
+            zero-valued options struct leaves background scheduling, automatic
+            checkpoints and autovacuum disabled.
+          </div>
         </>
       ),
     },
@@ -84,15 +109,36 @@ export const docContent: Record<string, DocSection[]> = {
           </p>
           <p>
             The engine’s current API is available in{" "}
-            <a href={`${REPO}/tree/main/pkg/engine`}>pkg/engine on GitHub</a>.
-            Check errors returned by every statement and close rows when you are
-            finished.
+            <a href={`${REPO}/tree/v${VERSION}/pkg/engine`}>
+              pkg/engine on GitHub
+            </a>
+            . Check errors returned by every statement and close rows when you
+            are finished.
           </p>
         </>
       ),
     },
   ],
   sql: [
+    {
+      id: "mysql84",
+      title: "MySQL 8.4 semantics",
+      content: (
+        <>
+          <p>
+            Version 0.7.0 targets MySQL 8.4 SQL behavior: strict sql_mode,
+            collations, exact DECIMAL values, canonical JSON, temporal types,
+            window functions and recursive CTEs. Stored routines, triggers,
+            events, generated columns and partitioning are supported too.
+          </p>
+          <div className="docs-callout">
+            Known differences remain. INTEGER is 64-bit; ONLY_FULL_GROUP_BY is
+            reported but not enforced. FULLTEXT queries scan rows rather than
+            using the index to accelerate MATCH.
+          </div>
+        </>
+      ),
+    },
     {
       id: "tables",
       title: "Tables & indexes",
@@ -209,8 +255,15 @@ COMMIT;`}
           <p>
             For application code, the engine also exposes{" "}
             <code>db.Begin()</code>, <code>tx.Exec()</code>,{" "}
-            <code>tx.Commit()</code> and <code>tx.Rollback()</code>. Review
-            current concurrency semantics for your workload before deployment.
+            <code>tx.Commit()</code> and <code>tx.Rollback()</code>. Review the
+            transaction settings for your workload before deployment.
+          </p>
+          <p>
+            Writes use row locks with deadlock detection (1213) and lock wait
+            timeouts (1205). FOR UPDATE, FOR SHARE, NOWAIT and SKIP LOCKED are
+            available. The default isolation is read committed with lost-update
+            prevention; WITH CONSISTENT SNAPSHOT gives a transaction one read
+            snapshot. SERIALIZABLE is refused.
           </p>
         </>
       ),
@@ -222,9 +275,9 @@ COMMIT;`}
         <>
           <p>
             Read the{" "}
-            <a href={`${REPO}/blob/main/docs/SQL.md`}>upstream SQL reference</a>{" "}
-            for types and basic statements, and the{" "}
-            <a href={`${REPO}/blob/main/docs/MYSQL_COMPATIBILITY.md`}>
+            <a href={`${SOURCE}/docs/SQL.md`}>upstream SQL reference</a> for
+            types and basic statements, and the{" "}
+            <a href={`${SOURCE}/docs/MYSQL_COMPATIBILITY.md`}>
               compatibility matrix
             </a>{" "}
             for tested SQL forms and protocol behavior.
@@ -247,8 +300,8 @@ COMMIT;`}
           <StorageDiagram />
           <p>
             The embedded path avoids a network round trip. The server path gives
-            other processes a connection over the supported MySQL protocol
-            surface.
+            other processes a connection over the MySQL 8.4 SQL and wire
+            protocol.
           </p>
         </>
       ),
@@ -292,8 +345,32 @@ COMMIT;`}
           </table>
           <p>
             The repository organizes these layers under{" "}
-            <a href={`${REPO}/tree/main/pkg`}>pkg/</a>. Use that code and its
-            regression tests as the authority for specific behavior.
+            <a href={`${REPO}/tree/v${VERSION}/pkg`}>pkg/</a>. Use that code and
+            its regression tests as the authority for specific behavior.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "paged-storage",
+      title: "Disk pages, bounded memory",
+      content: (
+        <>
+          <p>
+            Each table and index is a B+tree of 4 KiB pages with CRC-32C
+            checksums. The buffer pool defaults to 128 MiB. Opening a database
+            loads catalog metadata, not every row into memory.
+          </p>
+          <p>
+            Results stream to clients. Large transaction write sets, sorts,
+            eligible GROUP BY groups and derived UNIONs spill to scratch files
+            beside the database. Memory use still depends on the statement: the
+            page cache is not a hard cap on total server memory.
+          </p>
+          <p>
+            Set <code>-cache</code> in pages and <code>-memory-limit</code> for
+            a soft memory budget. The server also detects container cgroup
+            limits.
           </p>
         </>
       ),
@@ -304,9 +381,10 @@ COMMIT;`}
       content: (
         <>
           <p>
-            The persistent storage path uses a write-ahead log and
-            checkpointing. Transaction commits and page flushing must preserve
-            the ordering that allows recovery after interruption.
+            Group commit batches WAL syncs. A rollback journal protects against
+            torn page writes, while fuzzy checkpoints and a persistent free list
+            support recovery and page reuse. Checkpoints run every five minutes
+            or after 256 MiB of WAL by default.
           </p>
           <p>
             Keep the database and associated files together. Use the supported
@@ -328,11 +406,9 @@ COMMIT;`}
         <>
           <p>
             See{" "}
-            <a href={`${REPO}/blob/main/ARCHITECTURE.md`}>
-              the architecture overview
-            </a>{" "}
+            <a href={`${SOURCE}/ARCHITECTURE.md`}>the architecture overview</a>{" "}
             and{" "}
-            <a href={`${REPO}/blob/main/docs/ARCHITECTURE_FULL.md`}>
+            <a href={`${SOURCE}/docs/ARCHITECTURE_FULL.md`}>
               the detailed architecture guide
             </a>
             . For practical deployment boundaries, continue to the{" "}
@@ -354,9 +430,21 @@ COMMIT;`}
           </p>
           <CodeBlock code={serverCode} title="Local server workflow" />
           <p>
+            The <code>-multi-database</code> flag keeps application databases
+            separate. After connecting, create the database used below:
+          </p>
+          <CodeBlock
+            title="Application database"
+            language="SQL"
+            code={`CREATE DATABASE IF NOT EXISTS app;
+USE app;`}
+          />
+          <p>
             This example uses a POSIX shell. In PowerShell, set the password
             with{" "}
-            <code>$env:COBALTDB_ADMIN_PASSWORD = 'your-strong-password'</code>{" "}
+            <code>
+              $env:COBALTDB_ADMIN_PASSWORD = 'Choose-A-Strong-Password-1!'
+            </code>{" "}
             before starting the server. On Windows the binary is{" "}
             <code>cobaltdb-server.exe</code>.
           </p>
@@ -369,10 +457,9 @@ COMMIT;`}
       content: (
         <>
           <p>
-            The upstream compatibility suite covers the Go MySQL driver for
-            ping, text queries and prepared statements. Use the driver’s
-            configuration API to keep credentials out of connection-string
-            concatenation.
+            The upstream release tests MySQL clients and multiple drivers and
+            ORMs. This example uses Go’s MySQL driver and its configuration API
+            to keep credentials out of connection-string concatenation.
           </p>
           <CodeBlock
             language="Go"
@@ -388,6 +475,7 @@ cfg.User = "admin"
 cfg.Passwd = os.Getenv("COBALTDB_ADMIN_PASSWORD")
 cfg.Net = "tcp"
 cfg.Addr = "127.0.0.1:3307"
+cfg.DBName = "app"
 
 db, err := sql.Open("mysql", cfg.FormatDSN())
 if err != nil { log.Fatal(err) }
@@ -408,22 +496,26 @@ if err := db.PingContext(ctx); err != nil { log.Fatal(err) }`}
       content: (
         <>
           <p>
-            The tested surface includes handshakes, text queries, result sets,
-            error responses and parameterized prepared statements. CobaltDB does
-            not promise the full behavior of a MySQL server.
+            The server identifies as 8.4.6-CobaltDB. Tests compare SQL results,
+            types, warnings and errors with MySQL 8.4. Coverage includes TLS,
+            caching_sha2_password, prepared statements, cursors, multiple result
+            sets, LOAD DATA LOCAL and mysqldump round trips.
           </p>
           <div className="docs-callout">
-            <strong>Validate your client.</strong> Python, Node.js and Java SDK
-            wrappers exist in the repository. Each production driver or ORM
-            needs its own validation; the Go driver baseline is the explicitly
-            covered integration.
+            <strong>Tested clients and ORMs.</strong> Upstream coverage includes
+            go-sql-driver, Sequelize, Prisma, TypeORM, Django, SQLAlchemy,
+            Laravel, Rails, Doctrine, Hibernate, Connector/J and EF Core.
+            Application installs include WordPress, Nextcloud, Gitea and
+            Keycloak. Validate your own versions, configuration and workload.
           </div>
           <p>
             Read the{" "}
-            <a href={`${REPO}/blob/main/docs/MYSQL_COMPATIBILITY.md`}>
+            <a href={`${SOURCE}/docs/MYSQL_COMPATIBILITY.md`}>
               current compatibility matrix
             </a>{" "}
-            for verified operations, metadata limitations and unlisted behavior.
+            for verified operations and known differences. Isolation is read
+            committed by default; replication uses CobaltDB’s protocol, not
+            MySQL binlogs or GTIDs.
           </p>
         </>
       ),
@@ -461,14 +553,36 @@ if err := db.PingContext(ctx); err != nil { log.Fatal(err) }`}
           </div>
           <p>
             Read the upstream{" "}
-            <a href={`${REPO}/blob/main/docs/PRODUCTION.md`}>
-              production guide
-            </a>{" "}
-            and{" "}
-            <a href={`${REPO}/blob/main/docs/HA_FAILOVER.md`}>
+            <a href={`${SOURCE}/docs/PRODUCTION.md`}>production guide</a> and{" "}
+            <a href={`${SOURCE}/docs/HA_FAILOVER.md`}>
               HA and failover boundaries
             </a>{" "}
             before choosing a deployment architecture.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "upgrade",
+      title: "Upgrading to v0.7.0",
+      content: (
+        <>
+          <div className="docs-callout">
+            <strong>Back up before opening an older database.</strong> Version
+            0.7.0 converts earlier files to paged storage on open. The converted
+            file cannot be reopened by older CobaltDB versions. Keep an
+            untouched backup and test restoration before upgrading.
+          </div>
+          <p>
+            Review the <a href={`${SOURCE}/CHANGELOG.md`}>release changelog</a>{" "}
+            for behavior changes. Custom Go configurations should begin with{" "}
+            <code>engine.DefaultOptions()</code>. The default cache is now
+            32,768 pages (128 MiB), including in the Docker image.
+          </p>
+          <p>
+            Budget disk space for the database, WAL and query scratch files.
+            Tune <code>-cache</code> and <code>-memory-limit</code> for your
+            workload; a soft heap limit is not a hard cap on process RSS.
           </p>
         </>
       ),
@@ -513,10 +627,15 @@ if err := db.PingContext(ctx); err != nil { log.Fatal(err) }`}
       content: (
         <>
           <p>
-            Use CobaltDB’s supported backup APIs or CLI for online-consistent
-            backups. A filesystem snapshot helper and an online backup are
-            different workflows.
+            Use scheduled hot backups or mysqldump for online-consistent
+            backups. The MySQL 8.4 client’s single-transaction dump workflow is
+            tested against both MySQL and a fresh CobaltDB instance.
           </p>
+          <CodeBlock
+            title="Logical backup"
+            code={`mysqldump -h 127.0.0.1 -P 3307 -u admin -p \\
+  --single-transaction --routines --triggers --events app > app.sql`}
+          />
           <p>
             Test restoration against a separate database before relying on a
             backup. Preserve required keys, metadata and operational
@@ -524,7 +643,7 @@ if err := db.PingContext(ctx); err != nil { log.Fatal(err) }`}
           </p>
           <p>
             Refer to the{" "}
-            <a href={`${REPO}/blob/main/docs/OPERATIONS_RUNBOOK.md`}>
+            <a href={`${SOURCE}/docs/OPERATIONS_RUNBOOK.md`}>
               operations runbook
             </a>{" "}
             for the current procedures and deployment constraints.

@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     template: "%s | CobaltDB",
   },
   description:
-    "A modern SQL database written in Go. Embed it in your app or run it as a server. SQL, JSON, ACID transactions and zero CGO.",
+    "CobaltDB: a pure Go SQL database with MySQL 8.4 compatibility, disk-paged storage and ACID transactions. Embed it or run a standalone server.",
   openGraph: {
     type: "website",
     siteName: "CobaltDB",
